@@ -524,8 +524,8 @@ class _GeneralState extends State<_General> {
   Widget other() {
     final incomingOnly = bind.isIncomingOnly();
     final outgoingOnly = bind.isOutgoingOnly();
-    final showAutoUpdate = (isWindows && bind.mainIsInstalled()) ||
-    (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient());
+    final showAutoUpdate = appName != 'DirectDesk' && ((isWindows && bind.mainIsInstalled()) ||
+    (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient()));
     final children = <Widget>[
       if (!isWeb && isWindows && !incomingOnly)
         _OptionCheckBox(
@@ -601,7 +601,7 @@ class _GeneralState extends State<_General> {
             ),
           ),
       ],
-      if (!isWeb && !bind.isCustomClient())
+      if (!isWeb && !bind.isCustomClient() && appName != 'DirectDesk')
         _OptionCheckBox(
           context,
           'Check for software update on startup',
@@ -2648,6 +2648,8 @@ class _AboutState extends State<_About> {
               const SizedBox(
                 height: 8.0,
               ),
+              if (appName == 'DirectDesk')
+                const SelectionArea(child: Text('DirectDesk 1.0.0-preview.1 · based on RustDesk 1.5.5 · AGPL-3.0')),
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
                       .marginSymmetric(vertical: 4.0)),
@@ -2666,7 +2668,7 @@ class _AboutState extends State<_About> {
                     launchUrlString('https://rustdesk.com/privacy.html');
                   },
                   child: Text(
-                    translate('Privacy Statement'),
+                    appName == 'DirectDesk' ? 'RustDesk upstream privacy policy' : translate('Privacy Statement'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               InkWell(
@@ -2674,7 +2676,7 @@ class _AboutState extends State<_About> {
                     launchUrlString('https://rustdesk.com');
                   },
                   child: Text(
-                    translate('Website'),
+                    appName == 'DirectDesk' ? 'RustDesk upstream project' : translate('Website'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
