@@ -4238,7 +4238,7 @@ String get appName {
   if (_appName.isEmpty) {
     _appName = bind.mainGetAppNameSync();
   }
-  return _appName == 'RustDesk' ? 'DirectDesk' : _appName;
+  return _appName;
 }
 
 String getConnectionText(bool secure, bool direct, String streamType) {
