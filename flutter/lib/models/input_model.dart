@@ -463,7 +463,10 @@ class InputModel {
   int _pressedMouseButtons = 0;
   Offset lastMousePos = Offset.zero;
   int _lastWheelTsUs = 0;
-  final _wheelNotchParts = WheelNotchAccumulator();
+  // Android speeds up a wheel turned fast, to up to four notches a notch:
+  // there an event of a notch or more goes the old way, one step.
+  final _wheelNotchParts =
+      WheelNotchAccumulator(maxNotches: isAndroid ? 1 : 10);
   // Flutter reads it once per window, and each window has its own isolate.
   static final _windowsWheelScrollLines = getWindowsWheelScrollLines();
   static final _linuxGdkX11 = isLinuxGdkX11();
@@ -2069,18 +2072,16 @@ class InputModel {
     }
     if (isAndroid) {
       // AndroidTouchProcessor: AXIS_VSCROLL, 1 a notch, times the view's
-      // scroll factor in physical pixels. Android 16 reports a part of a notch
-      // from a high-resolution wheel.
-      final factor = _androidWheelScrollFactor();
-      final ratio =
-          ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio;
-      if (factor == null || ratio == null) return null;
-      return factor / ratio;
+      // scroll factor in physical pixels, which the framework divides by the
+      // pixel ratio. Android 16 reports a part of a notch from a
+      // high-resolution wheel.
+      return _androidWheelScrollFactor();
     }
     return null;
   }
 
-  /// Null until the embedder's scroll factor has been read, or below Android 8.
+  /// The embedder's scroll factor in logical pixels: null until it has been
+  /// read, or below Android 8.
   static double? _androidWheelScrollFactor() {
     _androidScrollFactorRead ??= platformFFI
         .invokeMethodWithResult<double>('get_scroll_factor')

@@ -389,10 +389,12 @@ class MainActivity : FlutterActivity() {
 
                 }
                 "get_scroll_factor" -> {
-                    // What Flutter's AndroidTouchProcessor multiplies AXIS_VSCROLL by.
+                    // What Flutter's AndroidTouchProcessor multiplies AXIS_VSCROLL by, in dp,
+                    // which stays the same when the density changes under the running activity.
                     result.success(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            android.view.ViewConfiguration.get(this).scaledVerticalScrollFactor.toDouble()
+                            android.view.ViewConfiguration.get(this).scaledVerticalScrollFactor.toDouble() /
+                                resources.displayMetrics.density
                         } else {
                             null
                         }
