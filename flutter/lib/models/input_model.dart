@@ -530,6 +530,11 @@ class InputModel {
       setPointerInsideImage: (inside) => _pointerInsideImage = inside,
     );
     _relativeMouse.onDisabled = () => onRelativeMouseModeDisabled?.call();
+    // Flutter reads lines per notch when it makes the window: read them now too,
+    // or a change before the first scroll leaves the two apart.
+    if (isWindows && kWindowType == WindowType.RemoteDesktop) {
+      _windowsWheelScrollLines;
+    }
     // Read before the first wheel event, which would otherwise go unsummed.
     if (isAndroid) _androidWheelScrollFactor();
 
