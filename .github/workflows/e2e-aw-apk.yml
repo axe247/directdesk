@@ -1,5 +1,6 @@
-# Throwaway: x86_64 APKs for the Android wheel e2e, both from one Full Flutter CI library: "fix" from
-# the fix commit, "base" with its two changed files put back to its parent. Triggered by e2e/aw/BUILD.
+# Throwaway: x86_64 APKs for the Android wheel e2e, all from one Full Flutter CI library: "fix" from
+# the fix head, "fix1" with its changed files put back to the first fix commit, "base" to #17571's head.
+# Triggered by e2e/aw/BUILD.
 name: Android wheel e2e APKs
 
 on:
@@ -14,7 +15,8 @@ permissions:
 env:
   ANDROID_FLUTTER_VERSION: "3.24.5"
   NDK_VERSION: "r28c"
-  FIX_SHA: 6c81d19268cf0705532af6def63e7e50cf69e5fa
+  FIX_SHA: aa9ccb17302ff9eb51929167720bb6729672da8a
+  FIX1_SHA: 6c81d19268cf0705532af6def63e7e50cf69e5fa
   BASE_SHA: afe9bda1d5ec0d2cbcad8650c86dd75d0ce56ce0
   # #17571's Full Flutter CI at the base commit: same Rust library and bridge.
   LIB_RUN: "49266057193"
@@ -77,17 +79,19 @@ jobs:
           mkdir -p ./flutter/android/app/src/main/jniLibs/x86_64
           cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/x86_64/
           cp $(find lib -name '*.so' | head -1) ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
-          mkdir -p apk/fix apk/base
+          mkdir -p apk/fix apk/fix1 apk/base
           git log --oneline -1
           (cd flutter && flutter build apk --release --target-platform android-x64 --split-per-abi)
           mv flutter/build/app/outputs/flutter-apk/app-x86_64-release.apk apk/fix/app.apk
-          git fetch --no-tags --depth=1 https://github.com/$R "$BASE_SHA"
-          for f in flutter/lib/models/input_model.dart flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt; do
-            git show "$BASE_SHA:$f" > "$f"
+          files="flutter/lib/models/input_model.dart flutter/lib/models/wheel_notch_accumulator.dart flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt"
+          for v in fix1:$FIX1_SHA base:$BASE_SHA; do
+            sha=${v#*:}
+            git fetch --no-tags --depth=1 https://github.com/$R "$sha"
+            for f in $files; do git show "$sha:$f" > "$f"; done
+            git diff --stat
+            (cd flutter && flutter build apk --release --target-platform android-x64 --split-per-abi)
+            mv flutter/build/app/outputs/flutter-apk/app-x86_64-release.apk "apk/${v%%:*}/app.apk"
           done
-          git diff --stat
-          (cd flutter && flutter build apk --release --target-platform android-x64 --split-per-abi)
-          mv flutter/build/app/outputs/flutter-apk/app-x86_64-release.apk apk/base/app.apk
           ls -lR apk
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

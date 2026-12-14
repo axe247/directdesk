@@ -17,14 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['35', '36', '36.1', '37.0']
+        # 36.1 and 37.0 abort in surfaceflinger (hasReadColorBufferDma) with swiftshader_indirect and guest.
+        api: ['35', '36']
         include:
           - gpu: swiftshader_indirect
-          # 36.1 and 37.0 abort in screencap (hasReadColorBufferDma) with swiftshader_indirect.
-          - api: '36.1'
-            gpu: guest
-          - api: '37.0'
-            gpu: guest
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

@@ -29,9 +29,12 @@ anr() { dump && xy=$($UI find "$X" '^Wait$') && { tap $xy; sleep 2; }; return 0;
 conns() { docker exec host sh -c 'ss -tn state established "( sport = :31218 )" | tail -n +2 | wc -l'; }
 booted() { for _ in $(seq 90); do [ "$(prop sys.boot_completed)" = 1 ] && return 0; sleep 2; done; return 1; }
 
-# One case: a fresh virtual mouse, a small move so the app sees it hover, then one notch.
-wheel() { # label kind(hi|std) dir(1 up, -1 down)
-  local f=$RUNNER_TEMP/case.json i ev
+# One case: a fresh virtual mouse, a small move so the app sees it hover, then <n> notches <gap> ms apart
+# (default one notch). A high-resolution notch is eight parts sent over a ninth of the gap or 12 ms each.
+wheel() { # label kind(hi|std) dir(1 up, -1 down) [n] [gap]
+  local f=$RUNNER_TEMP/case.json i ev k n=${4:-1} gap=${5:-0} part=12 tag
+  [ "$gap" -gt 0 ] && part=$((gap / 9 > 0 ? gap / 9 : 1))
+  tag="$2:$3"; [ "$n" -gt 1 ] && tag="$2x$n@$gap:$3"
   {
     echo '{"id":1,"command":"register","name":"E2E Wheel Mouse","vid":1133,"pid":16514,"bus":"usb","configuration":['
     echo ' {"type":"UI_SET_EVBIT","data":[1,2]},{"type":"UI_SET_KEYBIT","data":[272,273,274]},'
@@ -39,26 +42,32 @@ wheel() { # label kind(hi|std) dir(1 up, -1 down)
     echo '{"id":1,"command":"delay","duration":2500}'
     echo '{"id":1,"command":"inject","events":[2,0,4,0,0,0]}'
     echo '{"id":1,"command":"delay","duration":800}'
-    if [ "$2" = hi ]; then
-      for i in 1 2 3 4 5 6 7 8; do
-        ev="2,11,$((15 * $3))"; [ $i = 8 ] && ev="$ev,2,8,$3"
-        echo "{\"id\":1,\"command\":\"inject\",\"events\":[$ev,0,0,0]}"
-        echo '{"id":1,"command":"delay","duration":12}'
-      done
-    else
-      echo "{\"id\":1,\"command\":\"inject\",\"events\":[2,8,$3,2,11,$((120 * $3)),0,0,0]}"
-    fi
+    for k in $(seq "$n"); do
+      if [ "$2" = hi ]; then
+        for i in 1 2 3 4 5 6 7 8; do
+          ev="2,11,$((15 * $3))"; [ $i = 8 ] && ev="$ev,2,8,$3"
+          echo "{\"id\":1,\"command\":\"inject\",\"events\":[$ev,0,0,0]}"
+          echo "{\"id\":1,\"command\":\"delay\",\"duration\":$part}"
+        done
+      else
+        echo "{\"id\":1,\"command\":\"inject\",\"events\":[2,8,$3,2,11,$((120 * $3)),0,0,0]}"
+      fi
+      [ "$gap" -gt 0 ] && [ "$2" = std ] && echo "{\"id\":1,\"command\":\"delay\",\"duration\":$gap}"
+      [ "$gap" -gt 0 ] && [ "$2" = hi ] && echo "{\"id\":1,\"command\":\"delay\",\"duration\":$((gap - 8 * part > 0 ? gap - 8 * part : 0))}"
+    done
     echo '{"id":1,"command":"delay","duration":1500}'
   } > "$f"
   adb push "$f" /data/local/tmp/case.json >/dev/null
-  log "== case $1 $2:$3 start"
+  log "== case $1 $tag start"
   adb shell uinput /data/local/tmp/case.json > /dev/null 2>&1
-  log "== case $1 $2:$3 end"
+  log "== case $1 $tag end"
   sleep 1
 }
 
 cases() { # label
   wheel "$1" hi -1; wheel "$1" hi 1; wheel "$1" std -1; wheel "$1" std 1
+  # Ten notches turned slowly (no acceleration) and fast (Android speeds the wheel up from 15 a second).
+  wheel "$1" std -1 10 300; wheel "$1" std -1 10 20; wheel "$1" hi -1 10 300; wheel "$1" hi -1 10 20
 }
 
 connect() { # label
