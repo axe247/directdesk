@@ -14,6 +14,7 @@ import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
+import 'package:flutter_hbb/desktop/widgets/directdesk_settings_layout.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/printer_model.dart';
@@ -250,7 +251,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
     return children;
   }
 
-  Widget _buildBlock({required List<Widget> children}) {
+  Widget _buildBlock({required Widget child}) {
     // check both mouseMoveTime and videoConnCount
     return Obx(() {
       final videoConnBlock =
@@ -261,7 +262,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
           mask: false,
           use: canBeBlocked,
           child: preventMouseKeyBuilder(
-            child: Row(children: children),
+            child: child,
             block: videoConnBlock,
           ),
         ),
@@ -276,10 +277,42 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (appName == 'DirectDesk' && !isWeb) {
+      final tabs = _settingTabs();
+      return Scaffold(
+        body: _buildBlock(
+          child: DirectDeskSettingsLayout(
+            header: Obx(() => DirectDeskSettingsHeader(
+              title: '${translate('Settings')} DirectDesk',
+              logo: loadIcon(28),
+              sections: tabs.map((tab) => DirectDeskSettingsSection(
+                translate(tab.label), tab.unselected,
+                keywords: _sectionKeywords(tab.key),
+              )).toList(),
+              selectedIndex: DesktopSettingPage.tabKeys.indexOf(selectedTab.value),
+              onSelected: (index) {
+                if (index >= 0 && index < tabs.length && controller.hasClients) {
+                  controller.jumpToPage(index);
+                  selectedTab.value = tabs[index].key;
+                }
+              },
+              searchHint: translate('Find a settings section'),
+              noMatches: translate('No matching settings sections'),
+              clearLabel: translate('Clear'),
+            )),
+            body: PageView(
+              controller: controller,
+              physics: const NeverScrollableScrollPhysics(),
+              children: _children(),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,
       body: _buildBlock(
-        children: <Widget>[
+        child: Row(children: <Widget>[
           SizedBox(
             width: _kTabWidth,
             child: Column(
@@ -300,9 +333,45 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
               ),
             ),
           )
-        ],
+        ]),
       ),
     );
+  }
+
+  List<String> _sectionKeywords(SettingsTabKey key) {
+    final List<String> keys;
+    switch (key) {
+      case SettingsTabKey.general:
+        keys = ['Service', 'Theme', 'Language', 'Audio Input Device',
+          'Recording', 'Hardware Codec', 'Keyboard shortcuts', 'Other'];
+        break;
+      case SettingsTabKey.safety:
+        keys = ['Password', 'Set permanent password', 'One-time password length',
+          'Permissions', 'Enable keyboard/mouse', 'Enable clipboard',
+          'Enable file transfer', 'Enable remote restart', 'Enable privacy mode',
+          '2FA', 'Enable trusted devices', 'Unlock with PIN',
+          'Use IP Whitelisting', 'Use ID whitelisting', 'Enable direct IP access'];
+        break;
+      case SettingsTabKey.network:
+        keys = ['ID/Relay Server', 'Socks5/Http(s) Proxy', 'Use WebSocket',
+          'Disable UDP', 'Allow insecure TLS fallback'];
+        break;
+      case SettingsTabKey.display:
+        keys = ['Default View Style', 'Default Scroll Style', 'Default Image Quality',
+          'Default Codec', 'Keyboard mode', 'Privacy mode', 'Default trackpad speed'];
+        break;
+      case SettingsTabKey.account:
+        keys = ['Account', 'Login', 'Logout'];
+        break;
+      case SettingsTabKey.printer:
+        keys = ['Printer', 'Outgoing Print Jobs', 'Incoming Print Jobs'];
+        break;
+      case SettingsTabKey.about:
+        keys = ['Version', 'Build Date', 'Fingerprint', 'ID', 'Privacy Statement',
+          'Website', 'AGPL', 'Source code'];
+        break;
+    }
+    return keys.expand((label) => [label, translate(label)]).toList();
   }
 
   Widget _header(BuildContext context) {
@@ -1034,6 +1103,37 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (appName == 'DirectDesk' && !isWeb) {
+      return SingleChildScrollView(
+        controller: scrollController,
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _lock(locked, 'Unlock Security Settings', () {
+              locked = false;
+              setState(() {});
+            }),
+            // Preserve the existing lock and remote-session input protection.
+            preventMouseKeyBuilder(
+              block: locked,
+              child: DirectDeskSettingsGroups(
+                first: [
+                  password(context),
+                  _Card(title: '2FA', children: [tfa()]),
+                  if (!isChangeIdDisabled())
+                    _Card(title: 'ID', children: [changeId()]),
+                ],
+                second: [
+                  permissions(context),
+                  more(context),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return SingleChildScrollView(
         controller: scrollController,
         child: Column(
@@ -1428,7 +1528,8 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
           final usePassword = model.approveMode != 'click';
 
           final isApproveModeFixed = isOptionFixed(kOptionApproveMode);
-          return _Card(title: 'Password', children: [
+          return _Card(title: appName == 'DirectDesk' && !isWeb
+              ? 'Access and passwords' : 'Password', children: [
             ComboBox(
               enabled: !locked && !isApproveModeFixed,
               keys: modeKeys,
@@ -2444,6 +2545,11 @@ class _CheckboxState extends State<_Checkbox> {
       });
     }
 
+    if (appName == 'DirectDesk' && !isWeb) {
+      return DirectDeskSettingSwitch(
+        label: translate(widget.label), value: value, onChanged: onChanged,
+      );
+    }
     return GestureDetector(
       child: Row(
         children: [
@@ -2641,15 +2747,30 @@ class _AboutState extends State<_About> {
       final scrollController = ScrollController();
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: translate('About RustDesk'), children: [
+        child: _Card(title: appName == 'DirectDesk' ? 'About' : translate('About RustDesk'), children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(
                 height: 8.0,
               ),
-              if (appName == 'DirectDesk')
-                const SelectionArea(child: Text('DirectDesk 1.0.0-preview.2 · based on RustDesk 1.5.5 · AGPL-3.0')),
+              if (appName == 'DirectDesk') ...[
+                Row(children: [
+                  loadIcon(42),
+                  const SizedBox(width: 12),
+                  const Expanded(child: SelectionArea(child: Text(
+                    'DirectDesk 1.0.0-preview.3',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)))),
+                ]),
+                const SizedBox(height: 8),
+                const SelectionArea(child: Text('Based on RustDesk 1.5.5 · AGPL-3.0')),
+                TextButton.icon(
+                  onPressed: () => launchUrlString(
+                    'https://github.com/axe247/directdesk/tree/branding'),
+                  icon: const Icon(Icons.open_in_new, size: 15),
+                  label: Text(translate('Source code')),
+                ),
+              ],
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
                       .marginSymmetric(vertical: 4.0)),
@@ -2680,7 +2801,11 @@ class _AboutState extends State<_About> {
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                decoration: BoxDecoration(
+                  color: appName == 'DirectDesk' ? Theme.of(context).colorScheme.background
+                      : const Color(0xFF2c8cff),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 padding:
                     const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
                 child: SelectionArea(
@@ -2692,14 +2817,16 @@ class _AboutState extends State<_About> {
                         children: [
                           Text(
                             'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                            style: const TextStyle(color: Colors.white),
+                            style: TextStyle(color: appName == 'DirectDesk'
+                                ? Theme.of(context).colorScheme.onSurface : Colors.white),
                           ),
-                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
+                          if (appName != 'DirectDesk')
+                            Text(
+                              translate('Slogan_tip'),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white),
+                            )
                         ],
                       ),
                     ),
@@ -2723,6 +2850,12 @@ Widget _Card(
     {required String title,
     required List<Widget> children,
     List<Widget>? title_suffix}) {
+  if (appName == 'DirectDesk' && !isWeb) {
+    return DirectDeskSettingCard(
+      title: translate(title), children: children,
+      titleActions: title_suffix ?? const [],
+    );
+  }
   return Row(
     children: [
       Flexible(
@@ -2801,6 +2934,15 @@ Widget _OptionCheckBox(
     enabled = false;
   }
 
+  if (appName == 'DirectDesk' && !isWeb) {
+    return Obx(() => DirectDeskSettingSwitch(
+      label: translate(label),
+      value: ref.value,
+      onChanged: enabled && !isOptFixed ? (v) => onChanged(v) : null,
+      leading: ref.value ? checkedIcon : null,
+      trailing: trailing,
+    ));
+  }
   return GestureDetector(
     child: Obx(
       () => Row(
@@ -2855,6 +2997,23 @@ Widget _Radio<T>(BuildContext context,
           }
         }
       : null;
+  if (appName == 'DirectDesk' && !isWeb) {
+    return InkWell(
+      onTap: onChange2 == null ? null : () => onChange2(value),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(children: [
+          Expanded(child: Text(translate(label),
+            overflow: autoNewLine ? null : TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 14,
+              color: disabledTextColor(context, onChange2 != null)))),
+          Radio<T>(value: value, groupValue: groupValue, onChanged: onChange2,
+            activeColor: _accentColor),
+        ]),
+      ),
+    );
+  }
   return GestureDetector(
     child: Row(
       children: [
@@ -3083,6 +3242,20 @@ Widget _SubButton(String label, Function() onPressed, [bool enabled = true]) {
 // ignore: non_constant_identifier_names
 Widget _SubLabeledWidget(BuildContext context, String label, Widget child,
     {bool enabled = true}) {
+  if (appName == 'DirectDesk' && !isWeb) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(translate(label), style: TextStyle(
+            color: disabledTextColor(context, enabled))),
+          const SizedBox(height: 5),
+          child,
+        ],
+      ),
+    );
+  }
   return Row(
     children: [
       Text(

@@ -1,6 +1,6 @@
 # DirectDesk — Windows evaluation preview
 
-Brand: DirectDesk. Preview release label: 1.0.0-preview.2. Upstream engine and protocol version: RustDesk 1.5.5.
+Brand: DirectDesk. Preview release label: 1.0.0-preview.3. Upstream engine and protocol version: RustDesk 1.5.5.
 
 This is a modified RustDesk client, not an independent implementation or an endorsed upstream release. Original copyright notices and the GNU AGPL-3.0 license remain applicable. See LICENCE and the upstream project https://github.com/rustdesk/rustdesk. Corresponding source and modifications are available at https://github.com/axe247/directdesk/tree/branding.
 
@@ -30,3 +30,15 @@ authorization, connection, service and password controllers remain in use.
 Restricted incoming-only clients retain their original compact layout.
 A permanent password is never retrieved or displayed; its settings remain
 available via the existing security settings.
+
+## Preview 3: settings
+
+The existing settings tab availability and PageController are retained. The
+desktop settings use a horizontal section selector, section/keyword search,
+light and dark surfaces and consistent controls. Existing option-backed
+checkboxes use switches with the same getters, setters, fixed-policy guards,
+fake values and lock state. Security groups put access/password and 2FA first;
+permission and network security options are kept intact. Two columns appear at
+wide window sizes. Search navigates to a section, not individual option rows.
+The real trusted-device management dialog remains conditional on existing 2FA
+and trusted-device options; no mock devices or new authentication modes.
