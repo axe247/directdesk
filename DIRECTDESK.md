@@ -1,6 +1,6 @@
 # DirectDesk — Windows evaluation preview
 
-Brand: DirectDesk. Preview release label: 1.0.0-preview.1. Upstream engine and protocol version: RustDesk 1.5.5.
+Brand: DirectDesk. Preview release label: 1.0.0-preview.2. Upstream engine and protocol version: RustDesk 1.5.5.
 
 This is a modified RustDesk client, not an independent implementation or an endorsed upstream release. Original copyright notices and the GNU AGPL-3.0 license remain applicable. See LICENCE and the upstream project https://github.com/rustdesk/rustdesk. Corresponding source and modifications are available at https://github.com/axe247/directdesk/tree/branding.
 
@@ -19,3 +19,14 @@ Check out the branding branch and recursively initialize submodules. Run `python
 ## Validation
 
 Use only a disposable authorized test VM. Check startup, application identity, icon, installation/uninstallation, approval and authentication for connections, file transfer, service start/stop, and upgrade compatibility. Do not use the unsigned preview in production. Review the upstream privacy policy before using upstream services.
+
+## Preview 2: redesigned home
+
+DirectDesk replaces the stock two-pane home window with a compact brand header,
+two responsive access panels, explicit copy/reveal/refresh controls for the
+one-time password, a full-width device browser, direct file transfer, and a
+compact installation notice with access to the full warning. Existing
+authorization, connection, service and password controllers remain in use.
+Restricted incoming-only clients retain their original compact layout.
+A permanent password is never retrieved or displayed; its settings remain
+available via the existing security settings.

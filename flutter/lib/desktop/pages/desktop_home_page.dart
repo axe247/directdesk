@@ -24,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 import '../widgets/button.dart';
+import '../widgets/directdesk_home_layout.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -54,11 +55,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxBool _block = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
+  bool _directDeskPasswordVisible = false;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    if (appName == 'DirectDesk' && !isIncomingOnly) {
+      return _buildBlock(child: _buildDirectDeskHome(context));
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,6 +73,199 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
       ],
     ));
+  }
+
+  Widget _buildDirectDeskHome(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final outgoingOnly = bind.isOutgoingOnly();
+    return ConnectionPage(
+      homeHeader: Row(
+        children: [
+          loadIcon(34),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: 'Direct', style: TextStyle(
+                        color: dark ? Colors.white : const Color(0xFF101C28))),
+                    TextSpan(text: 'Desk', style: TextStyle(
+                        color: dark ? const Color(0xFF60A5FA) : MyTheme.accent)),
+                  ]),
+                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  Localizations.localeOf(context).languageCode == 'ru'
+                      ? 'Прямой доступ. Без расстояний.'
+                      : 'Direct access. Beyond distance.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(.65)),
+                ),
+              ],
+            ),
+          ),
+          if (!bind.isDisableSettings())
+            IconButton(
+              tooltip: translate('Settings'),
+              onPressed: DesktopTabPage.onAddSetting,
+              icon: const Icon(Icons.settings_outlined, size: 22),
+            ),
+        ],
+      ),
+      localAccess: outgoingOnly ? null : _buildDirectDeskLocalAccess(context),
+      homeNotice: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!outgoingOnly) buildPresetPasswordWarning(),
+          Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDirectDeskLocalAccess(BuildContext context) {
+    final theme = Theme.of(context);
+    return ChangeNotifierProvider.value(
+      value: gFFI.serverModel,
+      child: Consumer<ServerModel>(
+        builder: (context, model, _) {
+          final showOneTime = model.approveMode != 'click' &&
+              model.verificationMethod != kUsePermanentPassword;
+          return DirectDeskPanel(
+            minHeight: 208,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  Localizations.localeOf(context).languageCode == 'ru'
+                      ? 'Этот компьютер' : 'This computer',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600, fontSize: 18),
+                ),
+                const SizedBox(height: 12),
+                _directDeskCredential(
+                  context,
+                  label: translate('ID'),
+                  controller: model.serverId,
+                  copy: true,
+                ),
+                const SizedBox(height: 8),
+                _directDeskCredential(
+                  context,
+                  label: translate('One-time Password'),
+                  controller: model.serverPasswd,
+                  copy: showOneTime,
+                  obscure: showOneTime && !_directDeskPasswordVisible,
+                  available: showOneTime,
+                  actions: [
+                    if (showOneTime) ...[
+                      IconButton(
+                        tooltip: _directDeskPasswordVisible
+                            ? translate('DirectDesk hide password')
+                            : translate('DirectDesk show password'),
+                        onPressed: () => setState(() {
+                          _directDeskPasswordVisible = !_directDeskPasswordVisible;
+                        }),
+                        icon: Icon(_directDeskPasswordVisible
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined, size: 18),
+                      ),
+                      IconButton(
+                        tooltip: translate('Refresh Password'),
+                        onPressed: () {
+                          setState(() => _directDeskPasswordVisible = false);
+                          bind.mainUpdateTemporaryPassword();
+                        },
+                        icon: const Icon(Icons.refresh, size: 18),
+                      ),
+                    ],
+                    if (!bind.isDisableSettings())
+                      IconButton(
+                        tooltip: translate('Change Password'),
+                        onPressed: () => DesktopSettingPage.switch2page(
+                            SettingsTabKey.safety),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _directDeskCredential(
+    BuildContext context, {
+    required String label,
+    required TextEditingController controller,
+    required bool copy,
+    bool obscure = false,
+    bool available = true,
+    List<Widget> actions = const [],
+  }) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final canCopy = copy && available && value.text.isNotEmpty &&
+            value.text != '-';
+        final displayed = !available ? '—' :
+            obscure && canCopy ? '••••••' : value.text;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF142333) : const Color(0xFFF5F5F7),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withOpacity(.65))),
+                    const SizedBox(height: 3),
+                    Text(displayed, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 20, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              IconButtonTheme(
+                data: IconButtonThemeData(style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 34),
+                  padding: const EdgeInsets.all(4),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                )),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canCopy)
+                      IconButton(
+                        tooltip: translate('Copy to clipboard'),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: controller.text));
+                          showToast(translate('Copied'));
+                        },
+                        icon: const Icon(Icons.content_copy, size: 18),
+                      ),
+                    ...actions,
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -618,6 +816,63 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
+    if (appName == 'DirectDesk' && !bind.isIncomingOnly()) {
+      final theme = Theme.of(context);
+      final dark = theme.brightness == Brightness.dark;
+      final noticeTitle = title.isNotEmpty
+          ? translate(title)
+          : content == 'install_tip' || content == 'install_daemon_tip'
+              ? translate('DirectDesk installation notice')
+              : translate('DirectDesk notice');
+      void showDetails() {
+        showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(noticeTitle),
+            content: SingleChildScrollView(child: Text(translate(content))),
+            actions: [
+              if (help != null && link != null)
+                TextButton(
+                  onPressed: () async => await launchUrl(Uri.parse(link)),
+                  child: Text(translate(help)),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(translate('Close')),
+              ),
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: DirectDeskPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, size: 19,
+                color: dark ? const Color(0xFF60A5FA) : MyTheme.accent),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                content.isEmpty ? noticeTitle : translate(content),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              )),
+              if (content.isNotEmpty)
+                TextButton(onPressed: showDetails,
+                  child: Text(translate('DirectDesk details'))),
+              if (btnText.isNotEmpty)
+                TextButton(onPressed: onPressed,
+                  child: Text(translate(btnText))),
+              if (closeButton == true)
+                IconButton(onPressed: closeCard,
+                  tooltip: translate('Close'),
+                  icon: const Icon(Icons.close, size: 18)),
+            ],
+          ),
+        ),
+      );
+    }
     return Stack(
       children: [
         Container(

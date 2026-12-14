@@ -14,7 +14,7 @@ env:
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   VCPKG_CMAKE_VERSION: "4.3.0"
   VERSION: "1.5.5"
-  PREVIEW_VERSION: "1.0.0-preview.1"
+  PREVIEW_VERSION: "1.0.0-preview.2"
   VCPKG_BINARY_SOURCES: "clear"
   UPLOAD_ARTIFACT: "true"
   PUBLISH_UPDATE_METADATA: "false"
@@ -125,6 +125,10 @@ jobs:
         # `flutter pub get`, not `flutter packages pub get`: that one only forwards to `dart pub`.
         working-directory: flutter
         run: flutter pub get --enforce-lockfile
+
+      - name: Test DirectDesk responsive home layout
+        working-directory: flutter
+        run: flutter test test/directdesk_home_layout_test.dart
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
@@ -304,8 +308,8 @@ jobs:
         shell: powershell
         run: |
           $inner = Get-Item ./rustdesk/DirectDesk.exe
-          $exe = Get-Item ./SignOutput/directdesk-1.0.0-preview.1-x86_64.exe
-          $msi = Get-Item ./SignOutput/directdesk-1.0.0-preview.1-x86_64.msi
+          $exe = Get-Item ./SignOutput/directdesk-1.0.0-preview.2-x86_64.exe
+          $msi = Get-Item ./SignOutput/directdesk-1.0.0-preview.2-x86_64.msi
           foreach ($binary in @($inner, $exe)) {
             if ($binary.VersionInfo.ProductName -ne 'DirectDesk') { throw "Incorrect product metadata: $($binary.FullName)" }
           }
@@ -325,10 +329,10 @@ jobs:
       - name: Upload DirectDesk preview EXE and MSI
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: directdesk-1.0.0-preview.1-windows-x64
+          name: directdesk-1.0.0-preview.2-windows-x64
           path: |
-            SignOutput/directdesk-1.0.0-preview.1-x86_64.exe
-            SignOutput/directdesk-1.0.0-preview.1-x86_64.msi
+            SignOutput/directdesk-1.0.0-preview.2-x86_64.exe
+            SignOutput/directdesk-1.0.0-preview.2-x86_64.msi
             SignOutput/SHA256SUMS.txt
             SignOutput/SOURCE-REVISION.txt
             SignOutput/DIRECTDESK-NOTICE.md

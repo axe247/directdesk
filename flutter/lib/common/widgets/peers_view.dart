@@ -192,9 +192,12 @@ class _PeersViewState extends State<_PeersView>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.sentiment_very_dissatisfied_rounded,
-                  color: Theme.of(context).tabBarTheme.labelColor,
-                  size: 40,
+                  appName == 'DirectDesk' ? Icons.devices_other_outlined
+                      : Icons.sentiment_very_dissatisfied_rounded,
+                  color: appName == 'DirectDesk'
+                      ? Theme.of(context).colorScheme.onSurface.withOpacity(.45)
+                      : Theme.of(context).tabBarTheme.labelColor,
+                  size: appName == 'DirectDesk' ? 28 : 40,
                 ).paddingOnly(bottom: 10),
                 Text(
                   translate(

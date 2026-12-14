@@ -2649,7 +2649,7 @@ class _AboutState extends State<_About> {
                 height: 8.0,
               ),
               if (appName == 'DirectDesk')
-                const SelectionArea(child: Text('DirectDesk 1.0.0-preview.1 · based on RustDesk 1.5.5 · AGPL-3.0')),
+                const SelectionArea(child: Text('DirectDesk 1.0.0-preview.2 · based on RustDesk 1.5.5 · AGPL-3.0')),
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
                       .marginSymmetric(vertical: 4.0)),

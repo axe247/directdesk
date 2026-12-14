@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
+import 'package:flutter_hbb/desktop/widgets/directdesk_home_layout.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -189,7 +190,16 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
 
 /// Connection page for connecting to a remote peer.
 class ConnectionPage extends StatefulWidget {
-  const ConnectionPage({Key? key}) : super(key: key);
+  const ConnectionPage({
+    Key? key,
+    this.homeHeader,
+    this.localAccess,
+    this.homeNotice,
+  }) : super(key: key);
+
+  final Widget? homeHeader;
+  final Widget? localAccess;
+  final Widget? homeNotice;
 
   @override
   State<ConnectionPage> createState() => _ConnectionPageState();
@@ -304,6 +314,16 @@ class _ConnectionPageState extends State<ConnectionPage>
   @override
   Widget build(BuildContext context) {
     final isOutgoingOnly = bind.isOutgoingOnly();
+    if (widget.homeHeader != null) {
+      return DirectDeskHomeLayout(
+        header: widget.homeHeader!,
+        localAccess: widget.localAccess,
+        remoteAccess: _buildRemoteIDTextField(context),
+        notice: widget.homeNotice ?? const SizedBox.shrink(),
+        peers: const PeerTabPage(),
+        status: isOutgoingOnly ? null : const OnlineStatusWidget(),
+      );
+    }
     return Column(
       children: [
         Expanded(
@@ -378,16 +398,29 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
+    final modern = widget.homeHeader != null;
+    final connectButton = SizedBox(
+      height: modern ? 36 : 28,
+      child: ElevatedButton(
+        onPressed: () => onConnect(),
+        style: modern ? ElevatedButton.styleFrom(
+          elevation: 0, foregroundColor: Colors.white,
+          backgroundColor: MyTheme.accent,
+        ) : null,
+        child: Text(translate('Connect')),
+      ),
+    );
     var w = Container(
-      width: 320 + 20 * 2,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-      decoration: BoxDecoration(
+      width: modern ? double.infinity : 320 + 20 * 2,
+      padding: modern ? EdgeInsets.zero : const EdgeInsets.fromLTRB(20, 24, 20, 22),
+      decoration: modern ? null : BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(13)),
           border: Border.all(color: Theme.of(context).colorScheme.background)),
       child: Ink(
         child: Column(
+          crossAxisAlignment: modern ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
           children: [
-            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
+            getConnectionPageTitle(context, false).marginOnly(bottom: modern ? 12 : 15),
             Row(
               children: [
                 Expanded(
@@ -454,22 +487,24 @@ class _ConnectionPageState extends State<ConnectionPage>
                           enableSuggestions: false,
                           keyboardType: TextInputType.visiblePassword,
                           focusNode: fieldFocusNode,
-                          style: const TextStyle(
-                            fontFamily: 'WorkSans',
-                            fontSize: 22,
+                          style: TextStyle(
+                            fontFamily: modern ? null : 'WorkSans',
+                            fontSize: modern ? 15 : 22,
                             height: 1.4,
                           ),
                           maxLines: 1,
                           cursorColor:
                               Theme.of(context).textTheme.titleLarge?.color,
                           decoration: InputDecoration(
-                              filled: false,
+                              filled: modern,
+                              fillColor: modern ? (Theme.of(context).brightness == Brightness.dark
+                                  ? const Color(0xFF142333) : const Color(0xFFF5F5F7)) : null,
                               counterText: '',
                               hintText: _idInputFocused.value
                                   ? null
                                   : translate('Enter Remote ID'),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 13)),
+                              contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: modern ? 10 : 13)),
                           controller: fieldTextEditingController,
                           inputFormatters: [IDTextInputFormatter()],
                           onChanged: (v) {
@@ -553,19 +588,11 @@ class _ConnectionPageState extends State<ConnectionPage>
             Padding(
               padding: const EdgeInsets.only(top: 13.0),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                SizedBox(
-                  height: 28.0,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      onConnect();
-                    },
-                    child: Text(translate("Connect")),
-                  ),
-                ),
+                if (modern) Expanded(child: connectButton) else connectButton,
                 const SizedBox(width: 8),
                 Container(
-                  height: 28.0,
-                  width: 28.0,
+                  height: modern ? 36 : 28,
+                  width: modern ? 36 : 28,
                   decoration: BoxDecoration(
                     border: Border.all(color: Theme.of(context).dividerColor),
                     borderRadius: BorderRadius.circular(8),
@@ -658,11 +685,26 @@ class _ConnectionPageState extends State<ConnectionPage>
                 ),
               ]),
             ),
+            if (modern)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SizedBox(
+                  height: 34,
+                  child: OutlinedButton.icon(
+                    onPressed: () => onConnect(isFileTransfer: true),
+                    icon: const Icon(Icons.folder_outlined, size: 17),
+                    label: Text(translate('Transfer file')),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
-    return Container(
+    return modern ? DirectDeskPanel(minHeight: 208, child: w) : Container(
         constraints: const BoxConstraints(maxWidth: 600), child: w);
   }
 }
